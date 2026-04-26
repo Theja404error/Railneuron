@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RailNeuron Dashboard</title>
+  <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root{
+      --bg:#0a0e17;--bg2:#0d1117;--bg3:#161b22;--bg4:#21262d;
+      --border:#30363d;--text:#e6edf3;--muted:#8b949e;
+      --green:#1D9E75;--red:#f85149;--yellow:#d29922;--blue:#378ADD;
+      --purple:#8957e5;
+    }
+    .light{
+      --bg:#f0f2f5;--bg2:#ffffff;--bg3:#f6f8fa;--bg4:#eaeef2;
+      --border:#d0d7de;--text:#1f2328;--muted:#636c76;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',sans-serif;background:var(--bg);color:var(--text)}
+
+    header{background:var(--bg2);border-bottom:2px solid var(--green);
+      padding:12px 20px;display:flex;justify-content:space-between;
+      align-items:center;position:sticky;top:0;z-index:1000;flex-wrap:wrap;gap:10px}
+    .logo h1{font-size:22px;color:var(--green);letter-spacing:3px}
+    .logo-sub{font-size:10px;color:var(--muted);letter-spacing:1px}
+    .header-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .conn{width:10px;height:10px;border-radius:50%;background:var(--red);transition:all .3s}
+    .conn.live{background:#3fb950;box-shadow:0 0 8px #3fb950}
+    .hbtn{background:transparent;border:1px solid var(--border);color:var(--muted);
+      padding:5px 10px;border-radius:6px;font-size:11px;cursor:pointer;
+      transition:all .2s;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+    .hbtn:hover{background:var(--bg4);color:var(--text)}
+    .hbtn.primary{background:var(--green);color:white;border-color:var(--green)}
+    .hbtn.primary:hover{background:#0f7550}
+    .uptime{font-size:11px;color:var(--muted);background:var(--bg3);
+      padding:4px 10px;border-radius:6px;border:1px solid var(--border)}
+
+    .status-bar{text-align:center;padding:14px;font-size:22px;
+      font-weight:bold;letter-spacing:4px}
+    .SAFE{background:linear-gradient(135deg,#1B5E20,#2E7D32);color:#A5D6A7}
+    .WARNING{background:linear-gradient(135deg,#E65100,#F57C00);color:#FFE0B2}
+    .DANGER{background:linear-gradient(135deg,#B71C1C,#C62828);color:#FFCDD2;animation:pulse 1s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.85}}
+
+    .health-wrap{padding:10px 20px}
+    .health-label{display:flex;justify-content:space-between;
+      font-size:12px;color:var(--muted);margin-bottom:5px}
+    .health-bg{background:var(--bg4);border-radius:10px;height:20px;overflow:hidden}
+    .health-fill{height:100%;border-radius:10px;transition:width .8s,background .5s}
+
+    .indicators{display:flex;gap:8px;padding:8px 20px;flex-wrap:wrap}
+    .ind{display:flex;align-items:center;gap:5px;background:var(--bg3);
+      border:1px solid var(--border);border-radius:8px;padding:5px 10px;font-size:11px}
+    .idot{width:7px;height:7px;border-radius:50%;background:#3fb950}
+
+    .stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+      gap:10px;padding:0 20px 10px}
+    .stat-card{background:var(--bg3);border:1px solid var(--border);
+      border-radius:10px;padding:14px;text-align:center}
+    .stat-label{font-size:10px;color:var(--muted);text-transform:uppercase;
+      letter-spacing:1px;margin-bottom:4px}
+    .stat-val{font-size:24px;font-weight:bold;color:var(--green);line-height:1}
+    .stat-unit{font-size:10px;color:var(--muted);margin-top:3px}
+    .stat-badge{font-size:10px;margin-top:5px;padding:2px 6px;
+      border-radius:8px;display:inline-block}
+    .ok{background:#1B5E20;color:#A5D6A7}
+    .warn{background:#E65100;color:#FFE0B2}
+    .bad{background:#B71C1C;color:#FFCDD2}
+
+    .ai-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:0 20px 10px}
+    .ai-card{background:var(--bg3);border:1px solid var(--border);
+      border-radius:10px;padding:12px;text-align:center}
+    .ai-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;
+      letter-spacing:1px;margin-bottom:6px}
+    .ai-val{font-size:16px;font-weight:bold}
+    .NORMAL{color:#3fb950}
+    .BALL_FAULT,.INNER_RACE,.MAJOR_CRACK{color:var(--red)}
+    .OUTER_RACE,.MICRO_CRACK{color:var(--yellow)}
+    .rul-badge{display:inline-block;padding:5px 14px;border-radius:20px;
+      font-size:13px;font-weight:bold}
+    .dir-arrow{font-size:32px;line-height:1;color:var(--blue)}
+
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 20px 10px}
+    .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:0 20px 10px}
+    .panel{background:var(--bg3);border:1px solid var(--border);
+      border-radius:10px;padding:14px}
+    .panel h3{font-size:10px;color:var(--muted);text-transform:uppercase;
+      letter-spacing:1px;margin-bottom:10px}
+    #map{height:220px;border-radius:8px}
+    #cam-img{width:100%;border-radius:8px;border:1px solid var(--border);
+      min-height:180px;object-fit:cover;background:var(--bg2)}
+    .cam-info{margin-top:6px;font-size:11px;color:var(--muted);
+      display:flex;justify-content:space-between}
+    .speed-wrap{display:flex;align-items:center;justify-content:center;
+      flex-direction:column;height:180px}
+    .speed-val{font-size:48px;font-weight:bold;color:var(--blue);line-height:1}
+    .speed-unit{font-size:13px;color:var(--muted)}
+    .speed-bar-bg{width:100%;background:var(--bg4);border-radius:10px;
+      height:8px;margin-top:10px;overflow:hidden}
+    .speed-bar{height:100%;border-radius:10px;background:var(--blue)}
+
+    .defect-wrap{display:flex;flex-direction:column;gap:8px}
+    .defect-row{display:flex;justify-content:space-between;align-items:center;
+      padding:8px;background:var(--bg4);border-radius:8px;font-size:12px}
+    .defect-count{font-size:18px;font-weight:bold;min-width:40px;text-align:right}
+
+    .qr-wrap{display:flex;flex-direction:column;align-items:center;
+      justify-content:center;gap:10px;padding:10px}
+    #qr-img{max-width:180px;border-radius:8px;background:white;padding:8px}
+    .qr-info{font-size:11px;color:var(--muted);text-align:center}
+    .qr-info code{background:var(--bg4);padding:2px 6px;border-radius:4px;
+      color:var(--green);font-size:11px}
+
+    .learner-wrap{display:flex;flex-direction:column;gap:8px}
+    .learner-row{display:flex;justify-content:space-between;align-items:center;
+      padding:7px 10px;background:var(--bg4);border-radius:8px;font-size:11px}
+    .learner-row b{color:var(--purple)}
+    .learn-progress-bg{width:100%;background:var(--bg4);border-radius:10px;
+      height:10px;overflow:hidden;margin-top:6px}
+    .learn-progress{height:100%;border-radius:10px;
+      background:linear-gradient(90deg,var(--purple),var(--green));transition:width .5s}
+    .training-pulse{display:inline-block;width:8px;height:8px;border-radius:50%;
+      background:var(--yellow);animation:blink 1s infinite}
+    @keyframes blink{50%{opacity:0.3}}
+
+    /* Settings Panel */
+    .settings-wrap{display:flex;flex-direction:column;gap:12px}
+    .setting-row{display:flex;justify-content:space-between;align-items:center;
+      padding:10px;background:var(--bg4);border-radius:8px;font-size:12px;gap:10px}
+    .setting-label{display:flex;align-items:center;gap:8px;flex:1}
+    .setting-label .icon{font-size:16px}
+    .setting-input{
+      background:var(--bg3);border:1px solid var(--border);color:var(--text);
+      padding:6px 10px;border-radius:6px;font-size:11px;width:100%;margin-top:4px;
+    }
+    .setting-input:focus{outline:none;border-color:var(--green)}
+    .toggle{position:relative;width:42px;height:22px;background:var(--bg3);
+      border-radius:22px;cursor:pointer;transition:background .3s;flex-shrink:0}
+    .toggle::before{content:'';position:absolute;top:2px;left:2px;
+      width:18px;height:18px;background:white;border-radius:50%;transition:all .3s}
+    .toggle.on{background:var(--green)}
+    .toggle.on::before{transform:translateX(20px)}
+    .settings-field{display:flex;flex-direction:column;gap:4px;width:100%}
+    .field-input-row{display:flex;gap:6px}
+    .field-input-row .setting-input{flex:1;margin-top:0}
+    .btn-save{background:var(--green);color:white;border:none;padding:6px 12px;
+      border-radius:6px;font-size:11px;cursor:pointer;transition:all .2s}
+    .btn-save:hover{background:#0f7550}
+    .btn-test{background:var(--blue);color:white;border:none;padding:6px 12px;
+      border-radius:6px;font-size:11px;cursor:pointer;transition:all .2s}
+    .btn-test:hover{background:#2563eb}
+
+    .alert-table{width:100%;border-collapse:collapse;font-size:11px}
+    .alert-table th{color:var(--muted);text-align:left;padding:5px 6px;
+      border-bottom:1px solid var(--border);font-weight:400}
+    .alert-table td{padding:5px 6px;border-bottom:1px solid var(--bg4)}
+    .badge{padding:2px 6px;border-radius:8px;font-size:10px;font-weight:bold}
+    .badge-DANGER{background:#3d1515;color:var(--red)}
+    .badge-WARNING{background:#3d2a00;color:var(--yellow)}
+
+    .alert-item{padding:8px;border-radius:6px;font-size:11px;margin-bottom:6px;
+      display:flex;justify-content:space-between;align-items:center}
+    .alert-DANGER{background:#3d1515;border-left:3px solid var(--red)}
+    .alert-WARNING{background:#3d2a00;border-left:3px solid var(--yellow)}
+
+    .toast{position:fixed;top:80px;right:20px;background:var(--green);color:white;
+      padding:12px 20px;border-radius:8px;font-size:13px;z-index:9999;
+      box-shadow:0 4px 12px rgba(0,0,0,0.3);animation:slideIn .3s ease}
+    @keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+    .toast.error{background:var(--red)}
+
+    footer{text-align:center;padding:10px;font-size:10px;color:var(--muted);
+      border-top:1px solid var(--border)}
+  </style>
+</head>
+<body id="body">
+
+<header>
+  <div class="logo">
+    <h1>RailNeuron</h1>
+    <div class="logo-sub">IoT Neural Edge Railway Monitor</div>
+  </div>
+  <div class="header-right">
+    <span class="conn" id="conn-dot"></span>
+    <span id="conn-st" style="font-size:11px;color:var(--muted)">Connecting...</span>
+    <span class="uptime">⏱ <span id="uptime">00:00:00</span></span>
+    <span id="ts" style="font-size:11px;color:var(--muted)">--</span>
+    <button class="hbtn primary" onclick="generateReport()">📄 Report</button>
+    <a href="/api/export" class="hbtn">⬇ CSV</a>
+    <button class="hbtn" onclick="toggleTheme()">🌓</button>
+  </div>
+</header>
+
+<div class="indicators">
+  <div class="ind"><div class="idot"></div>ADXL345</div>
+  <div class="ind"><div class="idot"></div>MLX90614</div>
+  <div class="ind"><div class="idot"></div>Camera</div>
+  <div class="ind"><div class="idot"></div>1D-CNN</div>
+  <div class="ind"><div class="idot"></div>Autoencoder</div>
+  <div class="ind"><div class="idot"></div>SQLite</div>
+  <div class="ind"><div class="idot"></div>Email</div>
+  <div class="ind"><div class="idot"></div>SMS</div>
+  <div class="ind"><div class="idot"></div>Voice</div>
+  <div class="ind"><div class="idot" style="background:var(--purple)"></div>Online Learner</div>
+</div>
+
+<div id="status-bar" class="status-bar SAFE">SAFE</div>
+
+<div class="health-wrap">
+  <div class="health-label">
+    <span>Health Score</span><span id="health-val">100</span>
+  </div>
+  <div class="health-bg">
+    <div id="health-fill" class="health-fill" style="width:100%;background:var(--green)"></div>
+  </div>
+</div>
+
+<div class="stats-row">
+  <div class="stat-card"><div class="stat-label">Vibration</div>
+    <div class="stat-val" id="mag">0.00</div><div class="stat-unit">g-force</div>
+    <div class="stat-badge ok" id="vib-st">Normal</div></div>
+  <div class="stat-card"><div class="stat-label">Rail Temp</div>
+    <div class="stat-val" id="temp" style="color:var(--yellow)">0.0</div>
+    <div class="stat-unit">°C</div><div class="stat-badge ok" id="temp-st">Normal</div></div>
+  <div class="stat-card"><div class="stat-label">Distance</div>
+    <div class="stat-val" id="dist" style="color:var(--blue)">---</div>
+    <div class="stat-unit">cm</div><div class="stat-badge ok" id="dist-st">Clear</div></div>
+  <div class="stat-card"><div class="stat-label">Weight</div>
+    <div class="stat-val" id="weight">0.0</div><div class="stat-unit">kg</div>
+    <div class="stat-badge ok">Normal</div></div>
+  <div class="stat-card"><div class="stat-label">Obstacles</div>
+    <div class="stat-val" id="obs" style="color:var(--red)">0</div>
+    <div class="stat-unit">detected</div><div class="stat-badge ok" id="obs-st">Clear</div></div>
+  <div class="stat-card"><div class="stat-label">Total Defects</div>
+    <div class="stat-val" id="total-defects" style="color:var(--red)">0</div>
+    <div class="stat-unit">since start</div><div class="stat-badge ok">Logged</div></div>
+</div>
+
+<div class="ai-row">
+  <div class="ai-card"><div class="ai-lbl">CNN Classification</div>
+    <div class="ai-val NORMAL" id="vib-class">NORMAL</div></div>
+  <div class="ai-card"><div class="ai-lbl">Anomaly Detection</div>
+    <div class="ai-val NORMAL" id="anomaly">NORMAL</div></div>
+  <div class="ai-card"><div class="ai-lbl">Direction</div>
+    <div id="direction">
+      <span class="dir-arrow" id="dir-arrow">⊙</span>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px" id="dir-text">STATIONARY</div>
+    </div></div>
+  <div class="ai-card"><div class="ai-lbl">Remaining Useful Life</div>
+    <div id="rul"><span class="rul-badge" style="background:#1B5E20;color:#A5D6A7">365 days</span></div>
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="panel"><h3>Live Vibration (g-force)</h3><canvas id="vib-chart" height="150"></canvas></div>
+  <div class="panel"><h3>Temperature History (°C)</h3><canvas id="temp-chart" height="150"></canvas></div>
+</div>
+
+<div class="grid3">
+  <div class="panel"><h3>Camera — Obstacle Detection</h3>
+    <img id="cam-img" src="/api/camera" alt="Camera" onerror="this.style.opacity=0.2"/>
+    <div class="cam-info">
+      <span id="cam-obs-txt">Track clear</span>
+      <span id="cam-ts">--</span>
+    </div></div>
+  <div class="panel"><h3>GPS Location</h3><div id="map"></div></div>
+  <div class="panel"><h3>Train Speed</h3>
+    <div class="speed-wrap">
+      <div class="speed-val" id="speed-val">0</div>
+      <div class="speed-unit">km/h</div>
+      <div class="speed-bar-bg"><div class="speed-bar" id="speed-bar" style="width:0%"></div></div>
+      <div style="margin-top:12px;font-size:11px;color:var(--muted)">
+        Max: <span id="speed-max">0</span> km/h
+      </div>
+    </div></div>
+</div>
+
+<div class="grid3">
+  <div class="panel"><h3>Defect Counter</h3>
+    <div class="defect-wrap">
+      <div class="defect-row"><span style="color:var(--red)">Major Cracks</span>
+        <span class="defect-count" id="cnt-major" style="color:var(--red)">0</span></div>
+      <div class="defect-row"><span style="color:var(--yellow)">Micro Cracks</span>
+        <span class="defect-count" id="cnt-micro" style="color:var(--yellow)">0</span></div>
+      <div class="defect-row"><span style="color:var(--yellow)">Ball Faults</span>
+        <span class="defect-count" id="cnt-ball" style="color:var(--yellow)">0</span></div>
+      <div class="defect-row"><span style="color:var(--red)">Inner Race</span>
+        <span class="defect-count" id="cnt-inner" style="color:var(--red)">0</span></div>
+      <div class="defect-row"><span style="color:var(--red)">Outer Race</span>
+        <span class="defect-count" id="cnt-outer" style="color:var(--red)">0</span></div>
+      <div class="defect-row"><span style="color:var(--red)">Thermal</span>
+        <span class="defect-count" id="cnt-thermal" style="color:var(--red)">0</span></div>
+    </div></div>
+
+  <div class="panel"><h3>🧠 Online Learning</h3>
+    <div class="learner-wrap">
+      <div class="learner-row"><span>Status</span>
+        <span id="learn-status"><span class="idot"></span> Idle</span></div>
+      <div class="learner-row"><span>Samples</span><b id="learn-samples">0</b></div>
+      <div class="learner-row"><span>Version</span><b id="learn-version">1.0.0</b></div>
+      <div class="learner-row"><span>Retrains</span><b id="learn-retrains">0</b></div>
+      <div class="learner-row"><span>Accuracy</span>
+        <b id="learn-accuracy" style="color:var(--green)">98.47%</b></div>
+      <div class="learner-row"><span>Last Retrain</span><b id="learn-last">Never</b></div>
+      <div>
+        <div style="font-size:10px;color:var(--muted);margin-bottom:2px">
+          Next retrain in <b id="learn-next">500</b> samples</div>
+        <div class="learn-progress-bg">
+          <div class="learn-progress" id="learn-progress" style="width:0%"></div></div>
+      </div>
+    </div></div>
+
+  <div class="panel"><h3>⚙️ Alert Settings</h3>
+    <div class="settings-wrap">
+      <div class="setting-row">
+        <div class="setting-label">
+          <span class="icon">📧</span>
+          <span>Email Alerts</span>
+        </div>
+        <div class="toggle" id="toggle-email" onclick="toggleSetting('email_enabled')"></div>
+      </div>
+      <div class="settings-field">
+        <div class="field-input-row">
+          <input type="email" id="email-input" class="setting-input"
+                 placeholder="Email recipient"/>
+          <button class="btn-save" onclick="saveEmail()">Save</button>
+          <button class="btn-test" onclick="testAlert('email')">Test</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-label">
+          <span class="icon">📱</span>
+          <span>SMS Alerts</span>
+        </div>
+        <div class="toggle" id="toggle-sms" onclick="toggleSetting('sms_enabled')"></div>
+      </div>
+      <div class="settings-field">
+        <div class="field-input-row">
+          <input type="tel" id="phone-input" class="setting-input"
+                 placeholder="Phone number (10 digits)"/>
+          <button class="btn-save" onclick="savePhone()">Save</button>
+          <button class="btn-test" onclick="testAlert('sms')">Test</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-label">
+          <span class="icon">🔊</span>
+          <span>Voice Alerts</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button class="btn-test" onclick="testAlert('voice')">Test</button>
+          <div class="toggle" id="toggle-voice" onclick="toggleSetting('voice_enabled')"></div>
+        </div>
+      </div>
+    </div></div>
+</div>
+
+<div class="grid3">
+  <div class="panel"><h3>Active Alerts</h3>
+    <div id="live-alerts">
+      <p style="color:#3fb950;font-size:12px">No active alerts</p>
+    </div></div>
+  <div class="panel"><h3>Mobile Access — Scan QR</h3>
+    <div class="qr-wrap">
+      <img id="qr-img" src="/api/qrcode" alt="QR Code"/>
+      <div class="qr-info">Scan to open on mobile<br>
+        <code id="qr-url">http://192.168.137.182:5000</code></div>
+    </div></div>
+  <div class="panel"><h3>Alert History</h3>
+    <table class="alert-table">
+      <thead><tr><th>Time</th><th>Type</th><th>Sev</th><th>Message</th></tr></thead>
+      <tbody id="alert-hist"></tbody>
+    </table></div>
+</div>
+
+<footer>RailNeuron — IoT Neural Edge Computing Framework |
+  Dept. of E&CE, SVCE Bengaluru 2025-26 |
+  <span id="footer-st">System Online</span></footer>
+
+<div id="toast-area"></div>
+
+<script>
+  let dark = true;
+  function toggleTheme() {
+    dark = !dark;
+    document.getElementById('body').className = dark ? '' : 'light';
+  }
+
+  function showToast(msg, isError) {
+    const t = document.createElement('div');
+    t.className = 'toast' + (isError ? ' error' : '');
+    t.textContent = msg;
+    document.getElementById('toast-area').appendChild(t);
+    setTimeout(() => t.remove(), 4000);
+  }
+
+  function generateReport() {
+    showToast('📄 Generating PDF...');
+    fetch('/api/generate_report', {method: 'POST'})
+      .then(r => r.json())
+      .then(d => showToast(d.success ? '✅ Sent to email!' : '❌ '+d.message, !d.success))
+      .catch(() => showToast('❌ Request failed', true));
+  }
+
+  function loadSettings() {
+    fetch('/api/settings').then(r => r.json()).then(s => {
+      document.getElementById('toggle-email').classList.toggle('on', s.email_enabled);
+      document.getElementById('toggle-sms').classList.toggle('on', s.sms_enabled);
+      document.getElementById('toggle-voice').classList.toggle('on', s.voice_enabled);
+      document.getElementById('email-input').value = s.email_recipient || '';
+      document.getElementById('phone-input').value = s.sms_phone || '';
+    });
+  }
+
+  function toggleSetting(key) {
+    const el = document.getElementById('toggle-' + key.split('_')[0]);
+    const newVal = !el.classList.contains('on');
+    el.classList.toggle('on', newVal);
+    fetch('/api/settings', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({[key]: newVal})
+    }).then(r => r.json()).then(() => {
+      showToast(key.replace('_',' ') + ': ' + (newVal ? 'ON' : 'OFF'));
+    });
+  }
+
+  function saveEmail() {
+    const email = document.getElementById('email-input').value.trim();
+    if (!email) { showToast('Enter email', true); return; }
+    fetch('/api/settings', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email_recipient: email})
+    }).then(() => showToast('Email saved: ' + email));
+  }
+
+  function savePhone() {
+    const phone = document.getElementById('phone-input').value.trim();
+    if (!phone || phone.length < 10) { showToast('Enter valid phone', true); return; }
+    fetch('/api/settings', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({sms_phone: phone})
+    }).then(() => showToast('Phone saved: ' + phone));
+  }
+
+  function testAlert(type) {
+    showToast('Testing ' + type + '...');
+    fetch('/api/test_alert', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({type: type})
+    }).then(r => r.json()).then(d => {
+      showToast(d.messages ? d.messages.join(', ') : 'Test sent');
+    }).catch(() => showToast('Test failed', true));
+  }
+
+  const startTime = Date.now();
+  setInterval(() => {
+    const s = Math.floor((Date.now() - startTime) / 1000);
+    const h = String(Math.floor(s/3600)).padStart(2,'0');
+    const m = String(Math.floor((s%3600)/60)).padStart(2,'0');
+    const sc = String(s%60).padStart(2,'0');
+    document.getElementById('uptime').textContent = `${h}:${m}:${sc}`;
+  }, 1000);
+
+  let prevLat = null, prevLon = null;
+  function updateDirection(lat, lon) {
+    if (prevLat === null) { prevLat = lat; prevLon = lon; return; }
+    const dLat = lat - prevLat, dLon = lon - prevLon;
+    const dist = Math.sqrt(dLat*dLat + dLon*dLon);
+    if (dist < 0.00005) return;
+    const bearing = Math.atan2(dLon, dLat) * 180 / Math.PI;
+    const dir = ((bearing + 360) % 360);
+    let label, arrow;
+    if (dir >= 315 || dir < 45)      { label='NORTH'; arrow='↑' }
+    else if (dir >= 45 && dir < 135) { label='EAST';  arrow='→' }
+    else if (dir >= 135 && dir < 225){ label='SOUTH'; arrow='↓' }
+    else                              { label='WEST';  arrow='←' }
+    document.getElementById('dir-arrow').textContent = arrow;
+    document.getElementById('dir-text').textContent  = label;
+    prevLat = lat; prevLon = lon;
+  }
+
+  const defects = {MAJOR_CRACK:0, MICRO_CRACK:0, BALL_FAULT:0,
+                   INNER_RACE:0, OUTER_RACE:0, THERMAL:0};
+  let totalDefects = 0, maxSpeed = 0;
+
+  const socket = io({reconnection:true, reconnectionDelay:500,
+                     reconnectionAttempts:Infinity,
+                     transports:['websocket'], upgrade:false});
+
+  socket.on('connect', () => {
+    document.getElementById('conn-dot').classList.add('live');
+    document.getElementById('conn-st').textContent = 'Live';
+    loadHistory();
+    loadSettings();
+  });
+  socket.on('disconnect', () => {
+    document.getElementById('conn-dot').classList.remove('live');
+    document.getElementById('conn-st').textContent = 'Reconnecting...';
+  });
+
+  const MAX = 80;
+  function makeChart(id, color) {
+    return new Chart(document.getElementById(id), {
+      type:'line',
+      data:{labels:[], datasets:[{data:[], borderColor:color,
+        backgroundColor:color+'18', borderWidth:1.5,
+        pointRadius:0, fill:true, tension:0.4}]},
+      options:{animation:false, responsive:true,
+        plugins:{legend:{display:false}},
+        scales:{x:{display:false},
+                y:{ticks:{color:'#8b949e',font:{size:10}},
+                   grid:{color:'#21262d'}}}}
+    });
+  }
+  const vibChart = makeChart('vib-chart', '#1D9E75');
+  const tempChart = makeChart('temp-chart', '#d29922');
+  function push(chart, val) {
+    chart.data.labels.push('');
+    chart.data.datasets[0].data.push(val);
+    if (chart.data.labels.length > MAX) {
+      chart.data.labels.shift();
+      chart.data.datasets[0].data.shift();
+    }
+    chart.update('none');
+  }
+
+  const map = L.map('map', {zoomControl:true}).setView([13.0827,80.2707], 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {attribution:'© OpenStreetMap'}).addTo(map);
+  const marker = L.marker([13.0827,80.2707]).addTo(map);
+  const trail = L.polyline([], {color:'#1D9E75', weight:3}).addTo(map);
+  const trailPts = [];
+
+  function updateMap(lat, lon) {
+    if (!lat || !lon) return;
+    marker.setLatLng([lat, lon]);
+    trailPts.push([lat, lon]);
+    if (trailPts.length > 300) trailPts.shift();
+    trail.setLatLngs(trailPts);
+    map.setView([lat, lon], map.getZoom());
+    updateDirection(lat, lon);
+  }
+
+  function rulBadge(d) {
+    const [bg,fg] = d>=90 ? ['#1B5E20','#A5D6A7']
+                   : d>=30 ? ['#E65100','#FFE0B2']
+                           : ['#B71C1C','#FFCDD2'];
+    return `<span class="rul-badge" style="background:${bg};color:${fg}">${d} days</span>`;
+  }
+
+  setInterval(() => {
+    const img = document.getElementById('cam-img');
+    img.src = '/api/camera?t=' + Date.now();
+    document.getElementById('cam-ts').textContent = new Date().toLocaleTimeString();
+  }, 1000);
+
+  function loadHistory() {
+    fetch('/api/alerts').then(r => r.json()).then(data => {
+      const tb = document.getElementById('alert-hist');
+      if (!data.length) {
+        tb.innerHTML = '<tr><td colspan="4" style="color:var(--muted)">No alerts yet</td></tr>';
+        return;
+      }
+      tb.innerHTML = data.slice(0,10).map(a => `
+        <tr>
+          <td style="color:var(--muted)">${a.timestamp.slice(11,19)}</td>
+          <td>${a.alert_type}</td>
+          <td><span class="badge badge-${a.severity}">${a.severity}</span></td>
+          <td style="color:var(--muted)">${a.message}</td>
+        </tr>`).join('');
+    }).catch(()=>{});
+  }
+  setInterval(loadHistory, 5000);
+
+  function updateLearner(L) {
+    if (!L) return;
+    document.getElementById('learn-samples').textContent  = L.total_samples || 0;
+    document.getElementById('learn-version').textContent  = 'v' + (L.model_version || '1.0.0');
+    document.getElementById('learn-retrains').textContent = L.total_retrains || 0;
+    document.getElementById('learn-accuracy').textContent = (L.last_accuracy || 98.47) + '%';
+    document.getElementById('learn-last').textContent     = L.last_retrain || 'Never';
+    document.getElementById('learn-next').textContent     = L.next_in_samples || 500;
+    document.getElementById('learn-progress').style.width = (L.progress_pct || 0) + '%';
+
+    const stEl = document.getElementById('learn-status');
+    if (L.status === 'training') {
+      stEl.innerHTML = '<span class="training-pulse"></span> Training...';
+    } else if (L.status === 'failed') {
+      stEl.innerHTML = '<span class="idot" style="background:var(--red)"></span> Failed';
+    } else {
+      stEl.innerHTML = '<span class="idot"></span> Idle';
+    }
+  }
+
+  function update(d) {
+    const mag = parseFloat(d.magnitude||0);
+    const temp = parseFloat(d.temperature||0);
+    const dist = parseFloat(d.distance||999);
+    const wt = parseFloat(d.weight||0);
+    const obs = parseInt(d.obstacle_count||0);
+    const sc = parseInt(d.health_score||100);
+    const spd = parseFloat(d.speed||0) * 1.852;
+    const rul = parseInt(d.rul_days||365);
+    const vc = d.vibration_class||'NORMAL';
+
+    document.getElementById('ts').textContent = (d.timestamp||'').slice(11,19);
+    document.getElementById('mag').textContent = mag.toFixed(2);
+    document.getElementById('temp').textContent = temp.toFixed(1);
+    document.getElementById('dist').textContent = dist;
+    document.getElementById('weight').textContent = wt.toFixed(1);
+    document.getElementById('obs').textContent = obs;
+    document.getElementById('health-val').textContent = sc;
+
+    const spdKmh = Math.round(spd);
+    document.getElementById('speed-val').textContent = spdKmh;
+    document.getElementById('speed-bar').style.width = Math.min(spdKmh,120)/120*100+'%';
+    if (spdKmh > maxSpeed) {
+      maxSpeed = spdKmh;
+      document.getElementById('speed-max').textContent = maxSpeed;
+    }
+
+    if (vc !== 'NORMAL') { defects[vc] = (defects[vc]||0)+1; totalDefects++;
+      document.getElementById('total-defects').textContent = totalDefects; }
+    if (d.thermal_anomaly) { defects.THERMAL++;
+      document.getElementById('cnt-thermal').textContent = defects.THERMAL; }
+    document.getElementById('cnt-major').textContent = defects.MAJOR_CRACK||0;
+    document.getElementById('cnt-micro').textContent = defects.MICRO_CRACK||0;
+    document.getElementById('cnt-ball').textContent  = defects.BALL_FAULT ||0;
+    document.getElementById('cnt-inner').textContent = defects.INNER_RACE ||0;
+    document.getElementById('cnt-outer').textContent = defects.OUTER_RACE ||0;
+
+    const vs = document.getElementById('vib-st');
+    vs.textContent = mag>2.5?'HIGH!':mag>1.5?'MODERATE':'Normal';
+    vs.className = 'stat-badge '+(mag>2.5?'bad':mag>1.5?'warn':'ok');
+    const ts2 = document.getElementById('temp-st');
+    ts2.textContent = (temp>60||temp<-10)?'ANOMALY':'Normal';
+    ts2.className = 'stat-badge '+((temp>60||temp<-10)?'bad':'ok');
+    const ds = document.getElementById('dist-st');
+    ds.textContent = dist<30?'OBSTACLE!':'Clear';
+    ds.className = 'stat-badge '+(dist<30?'bad':'ok');
+    const os2 = document.getElementById('obs-st');
+    os2.textContent = obs>0?'DETECTED!':'Clear';
+    os2.className = 'stat-badge '+(obs>0?'bad':'ok');
+    document.getElementById('cam-obs-txt').textContent = obs>0?`${obs} obstacle(s)!`:'Track clear';
+
+    const fill = document.getElementById('health-fill');
+    fill.style.width = sc+'%';
+    fill.style.background = sc>=75?'#1D9E75':sc>=50?'#d29922':'#f85149';
+
+    const sb = document.getElementById('status-bar');
+    sb.textContent = d.status||'SAFE';
+    sb.className = 'status-bar '+(d.status||'SAFE');
+
+    const vcEl = document.getElementById('vib-class');
+    vcEl.textContent = vc;
+    vcEl.className = 'ai-val '+vc;
+
+    const an = document.getElementById('anomaly');
+    an.textContent = d.thermal_anomaly?'ANOMALY':'NORMAL';
+    an.style.color = d.thermal_anomaly?'#f85149':'#3fb950';
+
+    document.getElementById('rul').innerHTML = rulBadge(rul);
+
+    push(vibChart, mag);
+    push(tempChart, temp);
+
+    updateMap(parseFloat(d.latitude||0), parseFloat(d.longitude||0));
+    updateLearner(d.learner);
+
+    const al = document.getElementById('live-alerts');
+    if (!d.alerts || !d.alerts.length) {
+      al.innerHTML = '<p style="color:#3fb950;font-size:12px">No active alerts</p>';
+    } else {
+      al.innerHTML = d.alerts.map(a => `
+        <div class="alert-item alert-${a.severity}">
+          <span><b>${a.type}</b> — ${a.message}</span>
+          <span class="badge badge-${a.severity}">${a.severity}</span>
+        </div>`).join('');
+    }
+
+    document.getElementById('footer-st').textContent =
+      `Health:${sc}% | ${d.status||'SAFE'} | ${(d.timestamp||'').slice(11,19)}`;
+  }
+
+  socket.on('update', update);
+  setInterval(() => {
+    fetch('/api/latest').then(r => r.json()).then(d => update(d)).catch(()=>{});
+  }, 1000);
+
+  document.getElementById('qr-url').textContent = window.location.origin;
+  loadSettings();
+</script>
+</body>

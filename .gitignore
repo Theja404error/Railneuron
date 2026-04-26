@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+*.egg-info/
+
+# Data files
+data/railneuron.db
+data/current_frame*.jpg
+data/online_dataset.npz
+data/reports/
+data/settings.json
+
+# Logs
+logs/
+*.log
+
+# Backup files
+models/vibration_cnn_backup.tflite
+*.bak
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
