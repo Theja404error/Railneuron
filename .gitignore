@@ -1,30 +1,86 @@
+# RailNeuron - .gitignore
+# =====================================
+
+# Datasets (too big for GitHub - download separately, see README)
+datasets/
+*.7z
+*.zip
+*.tar
+*.tar.gz
+
+# Pretrained YOLOv8 weights (downloaded by ultralytics, not source)
+yolov8n.pt
+yolov8s.pt
+yolov8m.pt
+yolov8l.pt
+yolov8x.pt
+yolo26n.pt
+
+# Calibration data (regenerated)
+calibration_image_sample_data_*.npy
+
+# Saved model directories (TF SavedModel format)
+models/transformer_saved_model/
+models/lstm_saved_model/
+models/yolov8_railway_saved_model/
+
+# Training runs (regenerable, MLflow logs)
+runs/
+mlruns/
+wandb/
+
+# Heavy training outputs
+outputs/yolo_runs/
+outputs/yolo_*
+
+# 0-byte typo files (commands accidentally saved)
+cd
+python
+scp
+winget
+yolo
+ssh
+ping
+ls
+mv
+cp
+
 # Python
 __pycache__/
-*.pyc
-*.pyo
-venv/
+*.py[cod]
+*$py.class
+*.so
+.Python
 *.egg-info/
+.installed.cfg
+*.egg
+build/
+dist/
+.pytest_cache/
 
-# Data files
-data/railneuron.db
-data/current_frame*.jpg
-data/online_dataset.npz
-data/reports/
-data/settings.json
+# Virtual environments
+venv/
+env/
+ENV/
+.venv/
+tfenv/
 
-# Logs
-logs/
-*.log
+# Jupyter
+.ipynb_checkpoints/
 
-# Backup files
-models/vibration_cnn_backup.tflite
-*.bak
+# IDEs
+.vscode/
+.idea/
+.history/
+*.swp
+*.swo
 
 # OS
 .DS_Store
 Thumbs.db
+desktop.ini
 
-# IDE
-.vscode/
-.idea/
-*.swp
+# Logs and temp
+*.log
+*.tmp
+nohup.out

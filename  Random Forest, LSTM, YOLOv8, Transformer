@@ -1,0 +1,29 @@
+ railneuron-ml/models/lstm_predictor.keras          | Bin [31m0[m -> [32m425223[m bytes
+ railneuron-ml/models/lstm_predictor.tflite         | Bin [31m0[m -> [32m144212[m bytes
+ railneuron-ml/models/lstm_scaler.npy               | Bin [31m0[m -> [32m256[m bytes
+ railneuron-ml/models/random_forest.pkl             | Bin [31m0[m -> [32m6658409[m bytes
+ railneuron-ml/models/rf_features.npy               | Bin [31m0[m -> [32m512[m bytes
+ railneuron-ml/models/transformer_anomaly.keras     | Bin [31m0[m -> [32m3575544[m bytes
+ railneuron-ml/models/transformer_anomaly.tflite    | Bin [31m0[m -> [32m1173132[m bytes
+ railneuron-ml/models/transformer_threshold.npy     | Bin [31m0[m -> [32m136[m bytes
+ railneuron-ml/models/yolov8_railway.onnx           | Bin [31m0[m -> [32m12353012[m bytes
+ railneuron-ml/models/yolov8_railway.pt             | Bin [31m0[m -> [32m6248931[m bytes
+ railneuron-ml/models/yolov8_railway.tflite         | Bin [31m0[m -> [32m12280280[m bytes
+ .../yolov8_railway_saved_model/fingerprint.pb      |   1 [32m+[m
+ .../yolov8_railway_saved_model/metadata.yaml       |  22 [32m++[m
+ .../yolov8_railway_saved_model/saved_model.pb      | Bin [31m0[m -> [32m12456720[m bytes
+ .../variables/variables.data-00000-of-00001        | Bin [31m0[m -> [32m6737[m bytes
+ .../variables/variables.index                      | Bin [31m0[m -> [32m145[m bytes
+ .../yolov8_railway_float16.tflite                  | Bin [31m0[m -> [32m6182800[m bytes
+ .../yolov8_railway_float32.tflite                  | Bin [31m0[m -> [32m12280280[m bytes
+ railneuron-ml/outputs/lstm_training_curve.png      | Bin [31m0[m -> [32m52582[m bytes
+ railneuron-ml/outputs/rf_confusion_matrix.png      | Bin [31m0[m -> [32m38095[m bytes
+ railneuron-ml/outputs/transformer_loss.png         | Bin [31m0[m -> [32m34821[m bytes
+ railneuron-ml/scripts/convert_lstm_legacy.py       | 101 [32m+++++++[m
+ railneuron-ml/scripts/convert_transformer.py       | 222 [32m++++++++++++++++[m
+ railneuron-ml/scripts/export_yolo.py               |  58 [32m++++[m
+ railneuron-ml/scripts/train_lstm.py                | 294 [32m+++++++++++++++++++++[m
+ railneuron-ml/scripts/train_random_forest.py       | 177 [32m+++++++++++++[m
+ railneuron-ml/scripts/train_transformer.py         | 179 [32m+++++++++++++[m
+ railneuron-ml/scripts/train_yolov8.py              |  97 [32m+++++++[m
+ 28 files changed, 1151 insertions(+)
