@@ -1,3 +1,4 @@
+
 import subprocess
 import threading
 import time
@@ -95,6 +96,12 @@ class CameraManager:
                 "detections":     self.detections.copy(),
                 "has_frame":      self.latest_frame is not None
             }
+
+    def get_frame(self):
+        with self.lock:
+            if self.latest_frame is not None:
+                return self.latest_frame.copy()
+            return None
 
     def start(self):
         self.running = True

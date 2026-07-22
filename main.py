@@ -240,7 +240,8 @@ class RailNeuron:
                     data = self._demo_data(t)
                     t += 0.1
 
-                inference_result = self.inference.run_all(data)
+                cam_frame = self.camera.get_frame() if self.camera else None
+                inference_result = self.inference.run_all(data, frame=cam_frame)
 
                 if self.learner:
                     self.learner.add_sample(
@@ -269,6 +270,24 @@ class RailNeuron:
                 else:
                     obstacle_count = 0
 
+                # YOLOv8 / Transformer vision results (from run_all)
+                crack_count     = inference_result.get("crack_count", 0)
+                surface_anomaly = inference_result.get("surface_anomaly", False)
+                if crack_count > 0:
+                    alerts.append({
+                        "type":"CRACK","severity":"DANGER",
+                        "message":f"YOLOv8: {crack_count} crack(s) detected!"
+                    })
+                    score  = max(0, score - 25)
+                    status = "DANGER"
+                if surface_anomaly:
+                    alerts.append({
+                        "type":"SURFACE_ANOMALY","severity":"WARNING",
+                        "message":"Transformer: surface anomaly detected"
+                    })
+                    if status == "SAFE":
+                        status = "WARNING"
+
                 vc = inference_result["vibration_class"]
                 if vc != "NORMAL" and vc in self.defect_counts:
                     self.defect_counts[vc] += 1
@@ -296,6 +315,15 @@ class RailNeuron:
                     "rul_days":rul,"obstacle_count":obstacle_count,
                     "gps_fix":data.get("gps_fix",False),
                     "learner":learner_status,
+                    # --- new v2 model outputs ---
+                    "rf_fault_class":inference_result.get("rf_fault_class","NORMAL"),
+                    "rf_confidence":inference_result.get("rf_confidence",0),
+                    "lstm_prediction":inference_result.get("lstm_prediction",0),
+                    "lstm_error":inference_result.get("lstm_error",0),
+                    "crack_count":crack_count,
+                    "surface_anomaly":surface_anomaly,
+                    "surface_score":inference_result.get("surface_score",0),
+                    # --- alerts ---
                     "alerts":[{"type":a["type"],"severity":a["severity"],
                               "message":a["message"]} for a in alerts]
                 })
@@ -332,7 +360,8 @@ class RailNeuron:
                     f"Score:{score:3d} {status:7s} | "
                     f"Vib:{data['magnitude']:.2f}g "
                     f"({inference_result['vibration_class']}) | "
-                    f"Cam:{obstacle_count} | "
+                    f"RF:{inference_result.get('rf_fault_class','-')} | "
+                    f"Cam:{obstacle_count} Crack:{crack_count} | "
                     f"Samples:{learner_status.get('total_samples',0)} | "
                     f"RUL:{rul}d"
                 )
